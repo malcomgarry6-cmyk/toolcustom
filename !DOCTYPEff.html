@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ToolCustom Premium V2</title>
+
+<style>
+/* ====== DESIGN ====== */
+:root{
+  --blue:#131921;
+  --light:#232f3e;
+  --yellow:#febd69;
+  --orange:#ff9900;
+  --bg:#eaeded;
+  --card:#fff;
+}
+body.dark{--bg:#111;--card:#1c1c1c;color:#fff;}
+body{margin:0;font-family:Arial;background:var(--bg);transition:.3s}
+header{background:var(--blue);color:#fff;padding:15px;display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center}
+.logo{font-weight:bold;font-size:20px}
+.search-bar input{padding:6px;border-radius:4px;border:none}
+nav{background:var(--light);padding:10px;display:flex;gap:15px;flex-wrap:wrap}
+nav a{color:#fff;text-decoration:none;cursor:pointer}
+nav a:hover{color:var(--yellow)}
+.page{display:none;max-width:1200px;margin:20px auto;padding:20px}
+.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px}
+.product{background:var(--card);padding:15px;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer}
+.product img{width:100%;height:160px;object-fit:contain}
+.price{color:#B12704;font-weight:bold}
+button{padding:8px;border:none;border-radius:20px;background:var(--yellow);cursor:pointer;margin-top:5px}
+button:hover{background:var(--orange)}
+.cart-icon{background:var(--yellow);padding:6px 12px;border-radius:20px;color:#000;font-weight:bold;cursor:pointer;position:relative}
+#cartCount{position:absolute;top:-6px;right:-8px;background:red;color:#fff;border-radius:50%;padding:2px 6px;font-size:12px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🛠 ToolCustom Premium</div>
+  <div class="search-bar">
+    <input type="text" placeholder="Rechercher..." onkeyup="searchProducts(this.value)">
+  </div>
+  <div>
+    <button onclick="toggleDark()">🌙</button>
+    <span class="cart-icon" onclick="showPage('cart')">🛒 <span id="cartCount">0</span></span>
+  </div>
+</header>
+
+<nav>
+  <a onclick="showPage('home')">Accueil</a>
+  <a onclick="showPage('shop')">Boutique</a>
+  <a onclick="showPage('cart')">Panier</a>
+  <a onclick="showPage('checkout')">Paiement</a>
+</nav>
+
+<div id="home" class="page active">
+  <h2>Bienvenue sur ToolCustom</h2>
+</div>
+
+<div id="shop" class="page">
+  <h2>Produits</h2>
+  <div class="grid" id="productGrid"></div>
+</div>
+
+<div id="detail" class="page">
+  <button onclick="showPage('shop')">⬅ Retour</button>
+  <h2 id="detailName"></h2>
+  <img id="detailImg" style="width:300px">
+  <p id="detailPrice"></p>
+  <button onclick="addToCart(currentProduct)">Ajouter au panier</button>
+  <button onclick="buyNow()">Acheter maintenant</button>
+
+  <h3>Avis clients</h3>
+  <div id="reviews"></div>
+  <input id="reviewInput" placeholder="Votre avis">
+  <button onclick="addReview()">Ajouter avis</button>
+</div>
+
+<div id="cart" class="page">
+  <h2>Panier</h2>
+  <ul id="cartList"></ul>
+  <h3>Total: <span id="total">0</span> €</h3>
+  <input id="promoInput" placeholder="Code promo">
+  <button onclick="applyPromo()">Appliquer promo</button>
+</div>
+
+<div id="checkout" class="page">
+  <h2>Paiement</h2>
+  <p>Simulation de paiement (à connecter plus tard à Stripe)</p>
+  <button onclick="alert('Commande validée ✅')">Valider la commande</button>
+</div>
+
+<script>
+/* ===== DATA ===== */
+let products=[
+  {id:1,name:"Tournevis",price:5,img:"https://images.unsplash.com/photo-1586864387967-d02ef85d93e8"},
+  {id:2,name:"Perceuse",price:25,img:"https://images.unsplash.com/photo-1599058918144-1ffabb6ab9a9"},
+  {id:3,name:"Marteau",price:6,img:"https://images.unsplash.com/photo-1611516491426-03025e6043c1"}
+];
+
+let cart=JSON.parse(localStorage.getItem("cart"))||[];
+let reviewsData=JSON.parse(localStorage.getItem("reviews"))||{};
+let discount=0;
+let currentProduct=null;
+
+/* ===== NAV ===== */
+function showPage(id){
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+/* ===== PRODUCTS ===== */
+function renderProducts(list=products){
+  let grid=document.getElementById("productGrid");
+  grid.innerHTML="";
+  list.forEach(p=>{
+    grid.innerHTML+=`
+      <div class="product" onclick="showDetail(${p.id})">
+        <img src="${p.img}" loading="lazy">
+        <h3>${p.name}</h3>
+        <p class="price">${p.price}€</p>
+      </div>`;
+  });
+}
+
+function showDetail(id){
+  currentProduct=products.find(p=>p.id===id);
+  detailName.innerText=currentProduct.name;
+  detailImg.src=currentProduct.img;
+  detailPrice.innerText=currentProduct.price+"€";
+  renderReviews();
+  showPage("detail");
+}
+
+/* ===== CART ===== */
+function addToCart(product){
+  cart.push(product);
+  saveCart();
+  updateCart();
+}
+
+function removeItem(i){
+  cart.splice(i,1);
+  saveCart();
+  updateCart();
+}
+
+function updateCart(){
+  let total=cart.reduce((t,p)=>t+p.price,0);
+  total=Math.max(0,total-discount);
+  cartCount.innerText=cart.length;
+  totalEl=document.getElementById("total");
+  totalEl.innerText=total;
+  cartList.innerHTML=cart.map((p,i)=>`
+    <li>${p.name} - ${p.price}€ 
+    <button onclick="removeItem(${i})">❌</button></li>`).join("");
+}
+
+function saveCart(){
+  localStorage.setItem("cart",JSON.stringify(cart));
+}
+
+function buyNow(){
+  addToCart(currentProduct);
+  showPage("checkout");
+}
+
+/* ===== PROMO ===== */
+function applyPromo(){
+  if(promoInput.value==="PROMO10"){discount=10;alert("Promo appliquée")}
+  updateCart();
+}
+
+/* ===== REVIEWS ===== */
+function addReview(){
+  let text=reviewInput.value;
+  if(!text)return;
+  if(!reviewsData[currentProduct.id])reviewsData[currentProduct.id]=[];
+  reviewsData[currentProduct.id].push(text);
+  localStorage.setItem("reviews",JSON.stringify(reviewsData));
+  reviewInput.value="";
+  renderReviews();
+}
+
+function renderReviews(){
+  let list=reviewsData[currentProduct.id]||[];
+  reviews.innerHTML=list.map(r=>`<p>⭐ ${r}</p>`).join("");
+}
+
+/* ===== SEARCH ===== */
+function searchProducts(v){
+  v=v.toLowerCase();
+  renderProducts(products.filter(p=>p.name.toLowerCase().includes(v)));
+}
+
+/* ===== DARK MODE ===== */
+function toggleDark(){document.body.classList.toggle("dark");}
+
+/* INIT */
+renderProducts();
+updateCart();
+</script>
+
+</body>
+</html>
